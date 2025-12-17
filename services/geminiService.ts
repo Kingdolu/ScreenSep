@@ -1,12 +1,16 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { GeminiAnalysis } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Initialize the AI client. process.env.API_KEY is expected to be available in the environment.
+const getAIClient = () => {
+  return new GoogleGenAI({ apiKey: process.env.API_KEY });
+};
 
 export const analyzeArtwork = async (base64Image: string): Promise<GeminiAnalysis> => {
   try {
+    const ai = getAIClient();
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: "gemini-3-flash-preview",
       contents: {
         parts: [
           {
@@ -16,8 +20,8 @@ export const analyzeArtwork = async (base64Image: string): Promise<GeminiAnalysi
             }
           },
           {
-            text: `Act as a professional screen printing technician. Analyze this artwork for screen printing separation. 
-            Determine the complexity, recommend mesh counts, count distinct dominant spot colors suitable for printing, and provide any warnings (like gradients, thin lines, or low contrast).`
+            text: `Act as a professional screen printing prepress technician. Analyze this artwork for screen printing separation. 
+            Determine the complexity, recommend mesh counts (e.g., 110 for bold, 230 for detail), count distinct dominant spot colors suitable for printing, and provide any technical warnings (like gradients that need halftones, very thin lines, or low contrast areas).`
           }
         ]
       },
@@ -40,17 +44,17 @@ export const analyzeArtwork = async (base64Image: string): Promise<GeminiAnalysi
     if (response.text) {
         return JSON.parse(response.text) as GeminiAnalysis;
     }
-    throw new Error("No response text");
+    throw new Error("Empty response from Gemini");
 
   } catch (error) {
     console.error("Gemini Analysis Failed:", error);
-    // Fallback if API fails or key missing
+    // Graceful fallback for the UI
     return {
       complexity: "Medium",
       recommendedMesh: "110-156",
-      warnings: ["AI Analysis unavailable. Check manual inspection."],
+      warnings: ["AI Analysis currently unavailable. Please inspect artwork manually for thin lines and gradients."],
       colorCountSuggestion: 4,
-      summary: "Could not retrieve AI analysis. Proceeding with default settings."
+      summary: "Standard separation parameters applied. Review spot colors in the configuration panel."
     };
   }
 };
