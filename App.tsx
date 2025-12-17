@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Upload, Layers, Download, Palette, AlertTriangle, Wand2, Info, SquareDashed, LayoutTemplate, PenTool } from 'lucide-react';
+import { Upload, Layers, Download, Palette, AlertTriangle, Wand2, Info, SquareDashed, LayoutTemplate, PenTool, Image as ImageIcon, FileText } from 'lucide-react';
 import { Button } from './components/Button';
 import { LayerPreview } from './components/LayerPreview';
 import { ArtworkEditor } from './components/ArtworkEditor';
@@ -30,8 +30,10 @@ const App: React.FC = () => {
   });
   
   // Tabs: 'layout' | 'editor' | 'layers'
-  // Renamed 'preview' to 'editor' for Post-Process Editing
   const [activeTab, setActiveTab] = useState<'layout' | 'editor' | 'layers'>('layout');
+  
+  // Separation View Toggle: 'colored' | 'black'
+  const [separationView, setSeparationView] = useState<'colored' | 'black'>('black');
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -42,7 +44,7 @@ const App: React.FC = () => {
       setResult(null); // Reset previous results
       setAnalysis(null);
       
-      // Reset layout defaults will happen inside ArtworkEditor when url changes
+      // Reset layout defaults
       setLayout({ width: 0, height: 0, x: 0, y: 0, unit: 'mm', maintainAspectRatio: true });
 
       setActiveTab('layout');
@@ -72,7 +74,6 @@ const App: React.FC = () => {
     setIsProcessing(true);
 
     try {
-      // Small delay to let UI render loading state
       setTimeout(async () => {
         const bgRgb: RGB = hexToRgb(bgColor);
         const options: ProcessingOptions = {
@@ -84,7 +85,6 @@ const App: React.FC = () => {
 
         const layers = await processImage(imageUrl, options, layout);
         
-        // Create composite preview (initial)
         const w = layers[0].imageData.width;
         const h = layers[0].imageData.height;
         const previewUrl = createCompositePreview(layers, w, h, options.removeBackground ? {r:255,g:255,b:255} : bgRgb);
@@ -96,7 +96,7 @@ const App: React.FC = () => {
             width: w,
             height: h
         });
-        setActiveTab('editor'); // Switch to editor immediately
+        setActiveTab('editor'); 
         setIsProcessing(false);
       }, 100);
     } catch (err) {
@@ -110,15 +110,11 @@ const App: React.FC = () => {
     if (!result) return;
     const newLayers = [...result.layers];
     newLayers[index] = { ...newLayers[index], imageData: newImageData };
-    
-    // We update the whole result object
     setResult({ ...result, layers: newLayers });
-    // Note: We don't necessarily need to regenerate previewUrl string since PostProcessEditor renders from ImageData directly
   };
 
   const handleDownloadPDF = () => {
     if (!result || !file) return;
-    // PDF generator uses the current 'layout' state and 'result.layers'
     generateSeparationPDF(result.layers, result.width, result.height, file.name, includeGuides, layout);
   };
 
@@ -133,8 +129,8 @@ const App: React.FC = () => {
               ScreenSep Pro
             </h1>
           </div>
-          <div>
-            <span className="text-xs text-slate-400">Professional Separation Tool</span>
+          <div className="hidden sm:block">
+            <span className="text-xs text-slate-400 px-3 py-1 bg-slate-900/50 rounded-full border border-slate-700">Pre-Press Professional v2.5</span>
           </div>
         </div>
       </header>
@@ -189,10 +185,6 @@ const App: React.FC = () => {
                   onChange={(e) => setNumColors(parseInt(e.target.value))}
                   className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500"
                 />
-                <div className="flex justify-between text-xs text-slate-600 mt-1">
-                  <span>2</span>
-                  <span>8</span>
-                </div>
               </div>
 
               <div className="flex items-center justify-between">
@@ -233,9 +225,6 @@ const App: React.FC = () => {
                     <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${includeGuides ? 'translate-x-6' : 'translate-x-1'}`} />
                     </button>
                 </div>
-                <p className="text-[10px] text-slate-500 mt-1 pl-6">
-                    Adds 5mm solid squares to corners for screen registration.
-                </p>
               </div>
 
               <Button 
@@ -249,34 +238,35 @@ const App: React.FC = () => {
             </div>
           </div>
           
-          {/* Gemini Analysis Panel */}
           {analysis && (
              <div className="bg-slate-800 p-4 rounded-xl border border-indigo-500/30 shadow-lg bg-gradient-to-b from-indigo-900/10 to-transparent">
                  <h2 className="text-sm font-semibold text-indigo-300 uppercase tracking-wider mb-3 flex items-center">
                      <Wand2 className="h-4 w-4 mr-2" /> AI Press Advisor
                  </h2>
-                 <div className="space-y-3">
-                     <div className="flex justify-between items-center text-sm">
+                 <div className="space-y-3 text-xs">
+                     <div className="flex justify-between items-center">
                          <span className="text-slate-400">Complexity</span>
-                         <span className={`px-2 py-0.5 rounded text-xs font-medium ${analysis.complexity === 'High' ? 'bg-red-500/20 text-red-300' : analysis.complexity === 'Medium' ? 'bg-yellow-500/20 text-yellow-300' : 'bg-green-500/20 text-green-300'}`}>
+                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${analysis.complexity === 'High' ? 'bg-red-500/20 text-red-300' : analysis.complexity === 'Medium' ? 'bg-yellow-500/20 text-yellow-300' : 'bg-green-500/20 text-green-300'}`}>
                              {analysis.complexity}
                          </span>
                      </div>
-                     <div className="text-sm">
-                         <span className="block text-slate-400 text-xs">Recommended Mesh</span>
-                         <span className="text-slate-200">{analysis.recommendedMesh}</span>
+                     <div>
+                         <span className="block text-slate-400 text-[10px] mb-0.5">Recommended Mesh</span>
+                         <span className="text-slate-200 font-medium">{analysis.recommendedMesh}</span>
                      </div>
                      {analysis.warnings.length > 0 && (
                          <div className="p-2 bg-red-900/20 border border-red-900/30 rounded">
-                             <div className="flex items-start">
-                                 <AlertTriangle className="h-3 w-3 text-red-400 mt-0.5 mr-2 shrink-0" />
-                                 <ul className="text-xs text-red-300 space-y-1">
-                                     {analysis.warnings.map((w, i) => <li key={i}>{w}</li>)}
-                                 </ul>
-                             </div>
+                             <ul className="space-y-1">
+                                 {analysis.warnings.map((w, i) => (
+                                     <li key={i} className="flex items-start">
+                                         <AlertTriangle className="h-3 w-3 text-red-400 mt-0.5 mr-2 shrink-0" />
+                                         <span className="text-red-200/80">{w}</span>
+                                     </li>
+                                 ))}
+                             </ul>
                          </div>
                      )}
-                     <p className="text-xs text-slate-400 italic mt-2 border-t border-slate-700 pt-2">
+                     <p className="italic text-slate-400 border-t border-slate-700 pt-2 leading-relaxed">
                          "{analysis.summary}"
                      </p>
                  </div>
@@ -287,7 +277,7 @@ const App: React.FC = () => {
 
         {/* Right Panel: Workspace */}
         <section className="lg:col-span-9 flex flex-col h-full min-h-[500px]">
-          {/* Tabs */}
+          {/* Main Navigation Tabs */}
           <div className="flex space-x-1 bg-slate-800 p-1 rounded-lg border border-slate-700 mb-4 w-fit">
               <button
                 onClick={() => setActiveTab('layout')}
@@ -316,22 +306,24 @@ const App: React.FC = () => {
               <button
                 onClick={() => setActiveTab('layers')}
                 disabled={!result}
-                className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
+                className={`flex items-center px-4 py-2 rounded-md text-sm font-medium transition-all ${
                   activeTab === 'layers' 
                     ? 'bg-indigo-600 text-white shadow-sm' 
                     : 'text-slate-400 hover:text-white disabled:opacity-30'
                 }`}
               >
+                <Layers className="h-4 w-4 mr-2" />
                 Separations
               </button>
           </div>
 
-          {/* Canvas Area */}
-          <div className={`flex-1 ${activeTab !== 'layout' && activeTab !== 'editor' ? 'bg-slate-800/50 border-2 border-dashed border-slate-700' : ''} rounded-xl p-4 flex items-center justify-center relative overflow-hidden group`}>
+          {/* Workspace Area */}
+          <div className={`flex-1 ${activeTab !== 'layout' && activeTab !== 'editor' ? 'bg-slate-800/50 border-2 border-dashed border-slate-700' : ''} rounded-xl flex items-center justify-center relative overflow-hidden group p-4`}>
+            
             {!imageUrl && (
               <div className="text-center text-slate-600">
                 <Layers className="h-16 w-16 mx-auto mb-4 opacity-50" />
-                <p>Upload an image to start separating</p>
+                <p>Upload artwork to generate films</p>
               </div>
             )}
 
@@ -354,29 +346,63 @@ const App: React.FC = () => {
             )}
 
             {result && activeTab === 'layers' && (
-              <div className="w-full h-full overflow-y-auto pr-2">
-                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                    {result.layers.map((layer, idx) => (
-                        <LayerPreview key={idx} layer={layer} index={idx} />
-                    ))}
+              <div className="w-full h-full flex flex-col">
+                 {/* Separation View Toggle Tabs */}
+                 <div className="flex justify-between items-center mb-6">
+                    <div className="flex bg-slate-800 p-1 rounded-lg border border-slate-700">
+                      <button
+                        onClick={() => setSeparationView('colored')}
+                        className={`flex items-center px-4 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                          separationView === 'colored' 
+                            ? 'bg-slate-700 text-indigo-400 shadow-inner' 
+                            : 'text-slate-500 hover:text-slate-300'
+                        }`}
+                      >
+                        <ImageIcon className="h-3.5 w-3.5 mr-2" />
+                        Colored
+                      </button>
+                      <button
+                        onClick={() => setSeparationView('black')}
+                        className={`flex items-center px-4 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                          separationView === 'black' 
+                            ? 'bg-slate-700 text-slate-100 shadow-inner' 
+                            : 'text-slate-500 hover:text-slate-300'
+                        }`}
+                      >
+                        <FileText className="h-3.5 w-3.5 mr-2" />
+                        Black Film
+                      </button>
+                    </div>
+                    <div className="text-[10px] text-slate-500 font-medium bg-slate-800/50 px-3 py-1.5 rounded border border-slate-700/50">
+                      Showing {result.layers.length} Color Separations
+                    </div>
+                 </div>
+
+                 {/* Layers Grid */}
+                 <div className="flex-1 overflow-y-auto pr-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 pb-20">
+                        {result.layers.map((layer, idx) => (
+                            <LayerPreview key={idx} layer={layer} index={idx} viewMode={separationView} />
+                        ))}
+                    </div>
                  </div>
               </div>
             )}
             
-            {/* Download Fab */}
+            {/* Action Fab */}
             {result && activeTab !== 'layout' && (
-                <div className="absolute bottom-6 right-6">
-                    <Button onClick={handleDownloadPDF} className="shadow-2xl shadow-indigo-900/50 py-3 px-6 flex items-center">
-                        <Download className="h-5 w-5 mr-2" />
-                        Download PDF
+                <div className="absolute bottom-6 right-6 z-30">
+                    <Button onClick={handleDownloadPDF} className="shadow-2xl shadow-indigo-900/80 py-3.5 px-8 flex items-center rounded-full scale-110">
+                        <Download className="h-5 w-5 mr-3" />
+                        Export Film PDF
                     </Button>
                 </div>
             )}
           </div>
           
-          <div className="mt-4 flex items-center text-xs text-slate-500">
-             <Info className="h-3 w-3 mr-1" />
-             <span>Output format: A4 • 300 DPI • Registration marks included • Black ink only</span>
+          <div className="mt-4 flex items-center text-[10px] text-slate-500 bg-slate-800/30 p-2 rounded border border-slate-700/30">
+             <Info className="h-3 w-3 mr-2 text-indigo-400" />
+             <span className="tracking-wide">Format: A4 Portrait • Output: 300 DPI Binary • Registration Marks: Standard Crosshairs • Ink: Solid Black</span>
           </div>
 
         </section>
