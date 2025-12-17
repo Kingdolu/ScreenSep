@@ -1,0 +1,5 @@
+{
+  "name": "ScreenSep ",
+  "description": "Professional client-side screen printing color separation tool. Features automated background removal, K-Means spot color separation, registration mark generation, and multi-page PDF export for film output. Includes Gemini AI artwork analysis.",
+  "requestFramePermissions": []
+}
